@@ -34,6 +34,13 @@ def speakable(text):
 
 def main():
     texts = [t for t in open(sys.argv[1], encoding="utf-8").read().split("\n\x1e\n") if t.strip()]
+    # the app plays screens paragraph by paragraph (narrationParts): record paragraphs, and skip the
+    # ones seen with different numbers in them, which change every time (the iPhone voice reads those)
+    parts = {p.strip() for t in texts for p in t.split("\n\n") if p.strip()}
+    shapes = {}
+    for p in parts: shapes.setdefault(re.sub(r"\d+", "#", p), []).append(p)
+    texts = sorted(p for p in parts if len(shapes[re.sub(r"\d+", "#", p)]) == 1)
+    print(len(texts), "paragraphs to record,", sum(map(len, texts)), "characters", flush=True)
     k = Kokoro(os.path.join(sys.argv[2], "kokoro-v1.0.onnx"), os.path.join(sys.argv[2], "voices-v1.0.bin"))
     voices = sys.argv[3:] or list(VOICES)
     for v in voices:

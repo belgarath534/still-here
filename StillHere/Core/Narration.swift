@@ -11,7 +11,13 @@ func narrationOf(_ s: Screen) -> String {
     let title = s.title.trimmingCharacters(in: .whitespacesAndNewlines)
     if title.isEmpty { return text }
     if text.isEmpty { return title }
-    return title + ". " + text
+    return title + "\n\n" + text
+}
+
+/// Read aloud plays a screen paragraph by paragraph (the title is one too), so a paragraph that
+/// changes (a number) doesn't stop the rest from playing in the recorded voice.
+func narrationParts(_ text: String) -> [String] {
+    text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
 }
 
 /// The name a recording of `text` is stored under: FNV-1a 64-bit of its UTF-8 bytes, in hex.

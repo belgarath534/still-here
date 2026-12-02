@@ -17,7 +17,7 @@ final class Narrator: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelega
 
     func say(_ text: String, interrupt: Bool) {
         if interrupt { stop() }
-        queue.append(text)
+        queue += narrationParts(text)
         if !speaking { next() }
     }
 
