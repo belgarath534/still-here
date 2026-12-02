@@ -18,7 +18,53 @@ final class GameModel: ObservableObject, GameView {
             lastScene = old.title.isEmpty ? old.text : old.title + ". " + old.text
         }
         if s.mode != .game { lastScene = nil }
+        if s.id != screen.id { readFocus = 0 }
         screen = s
+    }
+
+    /* ---------- Read aloud ---------- */
+
+    /// which item Read aloud is on: 0 is the screen's text, then each choice
+    var readFocus = 0
+    private let tick = UISelectionFeedbackGenerator()
+    private let bump = UIImpactFeedbackGenerator(style: .rigid)
+
+    private func readItems() -> [String] {
+        if paused { return ["Paused. Swipe right for the options.", "Resume", "Restart from the last checkpoint", "Quit to the main menu"] }
+        let text = narrationOf(screen)
+        return [text.isEmpty ? "Listen." : text] + screen.choices.map(\.label)
+    }
+
+    func readGesture(_ g: ReadAloudArea.Gesture) {
+        let items = readItems()
+        readFocus = min(readFocus, items.count - 1)
+        switch g {
+        case .next, .previous:
+            let to = readFocus + (g == .next ? 1 : -1)
+            if to < 0 || to >= items.count { bump.impactOccurred(); narrate(items[readFocus], interrupt: true); return }
+            readFocus = to
+            tick.selectionChanged()
+            narrate(items[readFocus], interrupt: true)
+        case .repeatScreen:
+            readFocus = 0
+            narrate(items[0], interrupt: true)
+        case .activate:
+            if readFocus == 0 { narrate(items[0], interrupt: true); return }
+            tick.selectionChanged()
+            if paused {
+                switch readFocus {
+                case 1: closePause()
+                case 2: closePause(checkpoint ?? "s1")
+                default: closePause("title")
+                }
+            } else {
+                choose(readFocus - 1, screenID: screen.id)
+            }
+        case .stop:
+            Narrator.shared.stop()
+        case .pause:
+            togglePause()
+        }
     }
 
     func announce(_ msg: String) {
@@ -46,7 +92,11 @@ final class GameModel: ObservableObject, GameView {
         t?()
     }
 
-    func pauseChanged(_ p: Bool) { paused = p }
+    func pauseChanged(_ p: Bool) {
+        paused = p
+        readFocus = 0
+        if reading { narrate(p ? "Paused. Swipe right for the options." : narrationOf(screen), interrupt: true) }
+    }
 
     func togglePause() {
         if paused { closePause() } else { openPause() }

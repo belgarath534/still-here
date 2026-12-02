@@ -97,7 +97,7 @@ let Z_VO_TIP = "Tip: Last Stand speaks for itself. To hear the fight clearly, mu
 
 /// Before a fight: with a game voice and VoiceOver on, a real alert explains muting VoiceOver, once per app launch.
 @MainActor func zWithTip(_ next: @escaping @MainActor () -> Void) {
-    if zVoice != "voiceover" && isVoiceOverRunning() && !zAlertShown, let v = view {
+    if zVoice != "voiceover" && isVoiceOverRunning() && !zAlertShown && !reading, let v = view {
         zAlertShown = true
         v.contentNote(Z_VO_TIP) { Task { @MainActor in next() } }
     } else { next() }

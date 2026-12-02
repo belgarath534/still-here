@@ -51,10 +51,12 @@ func show(_ title: String, _ text: String, _ choices: [Choice] = [], _ panel: Pa
     screen.choices = choices
     screen.panel = panel
     render()
+    // Read aloud: every new screen is spoken (the Last Stand fight speaks for itself)
+    if reading && panel != .arena { narrate(narrationOf(screen), interrupt: true) }
 }
 func listening() { show("", "Listen.", []) }
 /// Spoken by VoiceOver without moving focus.
-func say(_ msg: String) { view?.announce(msg) }
+func say(_ msg: String) { if reading { narrate(msg, interrupt: false) } else { view?.announce(msg) } }
 
 /// Called by the UI when a choice is activated.
 func choose(_ index: Int, screenID: Int) {
@@ -207,7 +209,8 @@ func go(_ target: String?) {
         alertNoted = true
         clearScene()
         show("", "Content note.", [])
-        if let v = view { v.contentNote(ALERT_NOTE) { go("c14") } } else { go("c14") }
+        if reading { show("Content note", ALERT_NOTE, [Choice("Continue") { go("c14") }]) }
+        else if let v = view { v.contentNote(ALERT_NOTE) { go("c14") } } else { go("c14") }
         return
     }
     if let key = chapterKey(id), !chLoaded.contains(key) {

@@ -87,8 +87,11 @@ func checkAnswer(_ side: Double) {
 func registerMenus() {
     scene("splash") {
         silenceAll()
-        show("", "Headphones on. Lights off.\n\nWarning: sudden loud sounds and jump scares. No flashing lights.", [
+        show("", "Headphones on. Lights off.\n\nWarning: sudden loud sounds and jump scares. No flashing lights." +
+            (reading ? "\n\nRead aloud is on. Swipe right and left to move through choices, double-tap to choose, swipe up to hear the screen again." : ""), [
             Choice("Start", boot),
+            reading ? Choice("Read aloud is on, with " + READ_NAMES[readAloud]! + ". Double-tap to switch voice or turn it off") { nextReadVoice(); go("splash") }
+                    : Choice("Turn on Read aloud: the game speaks for itself, no VoiceOver needed") { readAloud = "lewis"; go("splash") },
         ])
     }
 
@@ -136,11 +139,28 @@ func registerMenus() {
 
     scene("settings") {
         menuMusic()
-        show("Settings", "Changes are saved automatically.", [
+        var choices = [
+            Choice("Read aloud: " + READ_NAMES[readAloud]! + ". Double-tap to switch") { nextReadVoice(); go("settings") },
+        ]
+        if reading {
+            // without VoiceOver, sliders and switches can't be reached: the same settings as choices
+            func pct(_ v: Double) -> String { str(Int((v * 100).rounded())) + " percent" }
+            func step(_ v: Double) -> Double { v <= 0.05 ? 1 : ((v - 0.2) * 10).rounded() / 10 }
+            choices += [
+                Choice("Master volume: " + pct(opts.master) + ". Double-tap to change") { opts.master = step(opts.master); audio.setMaster(opts.master); saveOpts(); go("settings") },
+                Choice("Music volume: " + pct(opts.musicVol) + ". Double-tap to change") { opts.musicVol = step(opts.musicVol); audio.setMusicVolume(opts.musicVol); saveOpts(); go("settings") },
+                Choice("Extra time for timed choices: " + (opts.extraTime ? "on" : "off")) { opts.extraTime.toggle(); saveOpts(); go("settings") },
+                Choice("Quieter jump scares: " + (opts.soft ? "on" : "off")) { opts.soft.toggle(); saveOpts(); go("settings") },
+                Choice("Hard mode: " + (opts.hard ? "on" : "off")) { opts.hard.toggle(); saveOpts(); go("settings") },
+                Choice("Vibration: " + (opts.haptics ? "on" : "off")) { opts.haptics.toggle(); saveOpts(); go("settings") },
+            ]
+        }
+        choices += [
             Choice("Test your headphones") { checkNext = "settings"; go("check") },
             Choice("Reset progress", to("reset")),
             Choice("Back", to("title")),
-        ], .settings)
+        ]
+        show("Settings", "Changes are saved automatically.", choices, reading ? nil : .settings)
     }
 
     scene("reset") {

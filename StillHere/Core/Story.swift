@@ -434,9 +434,11 @@ func woodsPick(_ d: Double) {
 var noiseLvl = 0.0, room = 0.0;
 
 func c10act(_ n: Double) {
+  // a second tap during the pause used to count as another room, and in the last room it crashed
+  guard room < ROOMS.length else { return }
   noiseLvl += n;
   var r = ROOMS[room];
-  clearScene();
+  clearScene(); listening();
   if (n >= 2) { for i in upTo(n) { play(pick(["metalstep", "gravel0", "creak"]), [.z(-0.5), .delay(i * 0.3), .gain(0.7 + n * 0.1)]); } }
   else { play("gravel1", [.z(-0.5), .gain(0.3)]); }
   if (noiseLvl >= 8) { return die("Too loud. Somewhere far below you, every voice in the mountain stops talking at once.\n\nThen they all say your name."); }

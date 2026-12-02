@@ -48,8 +48,14 @@ final class MockAudio: AudioBackend {
 final class MockView: GameView {
     var log: [String] = []
     var notes = 0
-    func render(_ s: Screen) {}
-    func announce(_ msg: String) {}
+    /// everything the game would read aloud, for recording with Kokoro (STILLHERE_TEXTLOG)
+    var spoken: Set<String> = []
+    func render(_ s: Screen) {
+        let n = narrationOf(s)
+        if !n.isEmpty { spoken.insert(n) }
+        for c in s.choices { spoken.insert(c.label) }
+    }
+    func announce(_ msg: String) { spoken.insert(msg) }
     func flash() {}
     func contentNote(_ msg: String, then: @escaping () -> Void) { notes += 1; then() }
     func pauseChanged(_ paused: Bool) {}
@@ -606,6 +612,23 @@ var currentRun = ""
     }
 }
 
+/* ---------- explorer ---------- */
+
+/// Picks random choices for a while. Stops when nothing has choices for a long time.
+@MainActor func explore(steps: Int) async {
+    for _ in 0..<steps {
+        do { try await waitFor("choices", 120_000) { !screen.choices.isEmpty && !paused } } catch { return }
+        let id = screen.id
+        guard let i = screen.choices.indices.randomElement() else { return }
+        if ProcessInfo.processInfo.environment["STILLHERE_TRACE"] != nil { print("  \(currentScene): \(screen.title) -> \(screen.choices[i].label.prefix(40))") }
+        choose(i, screenID: id)
+        try? await Task.sleep(nanoseconds: 3_000_000)
+        closePause()
+        // a gesture fight: shoot about a bit so it ends
+        if screen.panel == .arena { for _ in 0..<40 { fightStep(); try? await wait(300) } }
+    }
+}
+
 /* ---------- runner ---------- */
 
 let RUNS: [(String, String, @MainActor () async throws -> Void)] = [
@@ -626,6 +649,7 @@ let RUNS: [(String, String, @MainActor () async throws -> Void)] = [
 ]
 
 @MainActor func runAll() async {
+    setvbuf(stdout, nil, _IOLBF, 0)
     let only = Set(CommandLine.arguments.dropFirst())
     audio = mockAudio
     view = mockView
@@ -650,6 +674,32 @@ let RUNS: [(String, String, @MainActor () async throws -> Void)] = [
             print("FAIL \(name): \((error as? Failure)?.msg ?? "\(error)")")
         }
         if let m = missing[name], !m.isEmpty { print("  missing sounds in \(name): \(m.sorted().joined(separator: ", "))") }
+    }
+    if let path = ProcessInfo.processInfo.environment["STILLHERE_TEXTLOG"] {
+        // wander every chapter and mode at random, to reach branches the scripted runs never take
+        var starts = CHAPTERS.map(\.id) + ["e_start", "x_start", "w_start", "x_train"]
+        if let only = ProcessInfo.processInfo.environment["STILLHERE_EXPLORE"] { starts = only.split(separator: ",").map(String.init) }
+        // faster game clock while wandering; half the rounds with Read aloud on (its screens read differently)
+        timeScale = Double(ProcessInfo.processInfo.environment["STILLHERE_SPEED"] ?? "") ?? SPEED
+        let rounds = Int(ProcessInfo.processInfo.environment["STILLHERE_ROUNDS"] ?? "") ?? 4
+        for round in 0..<rounds {
+            readAloud = round % 2 == 1 ? "lewis" : "off"
+            for id in starts {
+                currentRun = "explore-\(id)-\(round)"; print("exploring \(currentRun)")
+                go("title")
+                try? await start(id)
+                await explore(steps: 120)
+                zRunning = false
+            }
+        }
+        for v in ["off", "lewis"] {
+            readAloud = v
+            for m in ["splash", "title", "modes", "chapters", "settings", "howto", "credits", "endings", "tapes", "reset", "check", "x_start", "e_start", "w_start"] { go(m); try? await Task.sleep(nanoseconds: 20_000_000) }
+        }
+        readAloud = "off"
+        let all = mockView.spoken.sorted()
+        try? all.joined(separator: "\n\u{1e}\n").write(toFile: path, atomically: true, encoding: .utf8)
+        print("collected \(all.count) texts, \(all.reduce(0) { $0 + $1.count }) characters")
     }
     print(failed == 0 ? "ALL PASSED" : "\(failed) FAILED")
     exit(failed == 0 ? 0 : 1)

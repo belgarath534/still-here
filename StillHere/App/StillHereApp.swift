@@ -14,6 +14,7 @@ struct StillHereApp: App {
         audio = AVBackend()
         startGame()
         onFeedback = openFeedbackEmail
+        onNarrate = { text, interrupt in Narrator.shared.say(text, interrupt: interrupt) }
         isVoiceOverRunning = { UIAccessibility.isVoiceOverRunning }
         onSpeak = { text, urgent in GameSpeech.shared.say(text, urgent: urgent) }
         let args = ProcessInfo.processInfo.arguments

@@ -69,6 +69,12 @@ struct ContentView: View {
 
             if model.paused { pauseMenu }
 
+            // Read aloud: the whole screen takes swipes and taps (the Last Stand fight has its own)
+            if reading && model.screen.panel != .arena {
+                ReadAloudArea(onGesture: { g in Task { @MainActor in model.readGesture(g) } })
+                    .ignoresSafeArea()
+            }
+
             red.opacity(model.flashOn ? 0.85 : 0)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
